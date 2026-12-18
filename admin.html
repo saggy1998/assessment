@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Trainer dashboard</title>
+<script src="config.js"></script>
+<style>
+  :root { --navy:#14213D; --ink:#1F2937; --soft:#4A5568; --line:#D9DEE7; --bg:#F6F7F9; --card:#FFFFFF;
+          --accent:#C2410C; --good:#15803D; --bad:#B91C1C; --warnbg:#FEF2F2; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+               font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  button { font: inherit; cursor: pointer; }
+  .hidden { display: none !important; }
+  .btn { padding: 8px 16px; border: 0; border-radius: 8px; background: var(--navy); color: #fff; font-weight: 600; }
+  .btn.secondary { background: #fff; color: var(--navy); border: 1px solid var(--navy); }
+  .btn.accent { background: var(--accent); }
+  .btn.danger { background: #fff; color: var(--bad); border: 1px solid var(--bad); }
+  .btn:disabled { opacity: .55; cursor: default; }
+  .center { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 28px; width: 100%; max-width: 420px; }
+  .panel input { width: 100%; padding: 10px 12px; font: inherit; border: 1px solid var(--line); border-radius: 8px; margin: 10px 0 14px; }
+  .error { color: var(--bad); font-weight: 600; min-height: 1.4em; }
+  header { background: var(--navy); color: #fff; padding: 12px 24px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; }
+  header .spacer { flex: 1; }
+  header .meta { font-size: 13px; opacity: .85; }
+  .openstate { font-weight: 700; padding: 3px 10px; border-radius: 999px; font-size: 13px; }
+  .openstate.open { background: #DCFCE7; color: var(--good); }
+  .openstate.closed { background: #FEE2E2; color: var(--bad); }
+  .wrap { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; padding: 20px 24px; }
+  @media (max-width: 1100px) { .wrap { grid-template-columns: 1fr; } }
+  .cards { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .stat { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 16px; min-width: 120px; }
+  .stat b { display: block; font-size: 24px; color: var(--navy); }
+  .stat span { font-size: 13px; color: var(--soft); }
+  .stat.alert b { color: var(--bad); }
+  table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { background: #EEF1F5; font-size: 13px; color: var(--soft); font-weight: 600; }
+  tr.warn td { background: var(--warnbg); }
+  .email { font-size: 12.5px; color: var(--soft); }
+  .pill { font-size: 12.5px; font-weight: 600; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+  .pill.not-joined { background: #F1F5F9; color: var(--soft); }
+  .pill.joined { background: #E0E7FF; color: #3730A3; }
+  .pill.in-progress { background: #FEF3C7; color: #92400E; }
+  .pill.submitted { background: #DCFCE7; color: var(--good); }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #CBD5E1; margin-right: 6px; }
+  .dot.on { background: #22C55E; }
+  .warnbadge { font-weight: 700; color: #fff; background: var(--bad); border-radius: 999px; padding: 1px 9px; }
+  .zero { color: var(--soft); }
+  .feed { background: #fff; border: 1px solid var(--line); border-radius: 10px; max-height: calc(100vh - 120px); overflow-y: auto; }
+  .feed h2 { font-size: 16px; margin: 0; padding: 12px 14px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: #fff;
+             display: flex; align-items: center; gap: 10px; }
+  .feed h2 label { margin-left: auto; font-size: 13px; font-weight: 400; }
+  .ev { padding: 9px 14px; border-bottom: 1px solid var(--line); }
+  .ev .t { font-size: 12.5px; color: var(--soft); }
+  .ev.left { background: var(--warnbg); border-left: 4px solid var(--bad); }
+  .ev.left b.type { color: var(--bad); }
+  .ev.fresh { animation: flash 2.5s ease-out; }
+  @keyframes flash { from { background: #FCA5A5; } }
+  .ev.done b.type { color: var(--good); }
+  /* detail */
+  .detail { padding: 20px 24px 120px; max-width: 1000px; margin: 0 auto; }
+  .detail h2 { color: var(--navy); margin: 26px 0 6px; }
+  .q { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin: 10px 0; }
+  .q .head { display: flex; gap: 10px; align-items: baseline; }
+  .q .num { font-weight: 700; color: var(--accent); min-width: 44px; }
+  .q .max { margin-left: auto; font-size: 13px; color: var(--soft); white-space: nowrap; }
+  .q pre { background: #F1F5F9; padding: 10px 12px; border-radius: 8px; overflow-x: auto; font: 14px/1.45 Consolas, monospace; margin: 6px 0; white-space: pre-wrap; }
+  .q pre.student { background: #FFFBEB; border: 1px solid #FDE68A; }
+  .q pre.key { background: #F0FDF4; border: 1px solid #BBF7D0; }
+  .lbl { font-size: 12.5px; font-weight: 700; color: var(--soft); text-transform: uppercase; letter-spacing: .5px; margin-top: 8px; }
+  .right { color: var(--good); font-weight: 700; } .wrong { color: var(--bad); font-weight: 700; }
+  .markin { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .markin input { width: 80px; padding: 6px 8px; font: inherit; border: 1px solid var(--line); border-radius: 6px; }
+  .savebar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--line);
+             padding: 12px 24px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 30; }
+</style>
+</head>
+<body>
+
+<div id="login" class="center">
+  <form class="panel" id="login-form">
+    <h1 style="margin:0 0 6px;font-size:22px;color:var(--navy)">Trainer dashboard</h1>
+    <label for="key">Admin key</label>
+    <input id="key" type="password" autocomplete="current-password" required>
+    <button class="btn" type="submit">Open dashboard</button>
+    <div class="error" id="login-error" role="alert"></div>
+  </form>
+</div>
+
+<div id="dash" class="hidden">
+  <header>
+    <h1 id="title">Dashboard</h1>
+    <span class="openstate" id="openstate"></span>
+    <button class="btn accent" id="btn-open"></button>
+    <span class="spacer"></span>
+    <span class="meta" id="updated">Connecting…</span>
+  </header>
+  <div class="wrap">
+    <div>
+      <div class="cards" id="stats"></div>
+      <table>
+        <thead><tr><th>Student</th><th>Status</th><th>Answered</th><th>Left the test</th><th>Time left</th>
+          <th>Auto marks</th><th>Your marks</th><th>Total</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p class="email">Everything is also in the Google Sheet: Attempts (one row per student), Answers (one row per answer) and Events (every alert).</p>
+    </div>
+    <aside class="feed" aria-live="polite">
+      <h2>Live alerts <label><input type="checkbox" id="sound" checked> Sound</label></h2>
+      <div id="feed"><div class="ev t">No activity yet.</div></div>
+    </aside>
+  </div>
+</div>
+
+<div id="detail" class="hidden">
+  <header>
+    <button class="btn secondary" id="btn-back" style="background:#fff">← Back to dashboard</button>
+    <h1 id="d-title"></h1>
+    <span class="spacer"></span>
+    <button class="btn danger" id="btn-reset">Reset this attempt</button>
+  </header>
+  <div class="detail" id="d-body"></div>
+  <div class="savebar">
+    <span id="d-totals"></span>
+    <span class="spacer" style="flex:1"></span>
+    <span class="error" id="d-error"></span>
+    <button class="btn" id="btn-savemarks">Save marks</button>
+  </div>
+</div>
+
+<div id="modal" class="modal hidden" role="dialog">
+  <div class="panel">
+    <p id="modal-msg" style="margin-top:0"></p>
+    <button class="btn danger" id="modal-yes">Yes</button>
+    <button class="btn secondary" id="modal-no">Cancel</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+let KEY = '';
+let data = null, seen = new Set(), firstLoad = true, polling = false, pollId = null, current = null;
+try { KEY = sessionStorage.getItem('admin-key') || ''; } catch (e) {}
+
+async function api(action, body) {
+  const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ action, key: KEY }, body || {})) });
+  const d = await res.json();
+  if (!d.ok) throw new Error(d.error || 'Something went wrong.');
+  return d;
+}
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const time = (iso) => iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
+
+$('login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  KEY = $('key').value.trim();
+  $('login-error').textContent = '';
+  try { await load(); try { sessionStorage.setItem('admin-key', KEY); } catch (e) {} enterDash(); }
+  catch (err) { $('login-error').textContent = err.message; }
+});
+
+function enterDash() {
+  $('login').classList.add('hidden'); $('dash').classList.remove('hidden');
+  clearInterval(pollId); pollId = setInterval(poll, 5000);
+}
+
+async function poll() {
+  if (polling) return;
+  polling = true;
+  try { await load(); } catch (err) { $('updated').textContent = 'Not updated: ' + err.message; }
+  finally { polling = false; }
+}
+
+async function load() {
+  const d = await api('adminDashboard');
+  data = d;
+  render();
+  $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString() + ' · refreshes every 5 s';
+}
+
+const STATUS = { 'not joined': 'Not joined', joined: 'Joined', 'in progress': 'Writing', submitted: 'Submitted' };
+
+function render() {
+  const d = data;
+  document.title = 'Dashboard · ' + d.title;
+  $('title').textContent = d.title;
+  $('openstate').textContent = d.open ? 'Test is OPEN' : 'Test is CLOSED';
+  $('openstate').className = 'openstate ' + (d.open ? 'open' : 'closed');
+  $('btn-open').textContent = d.open ? 'Close the test' : 'Open the test';
+  const st = d.students;
+  const count = (f) => st.filter(f).length;
+  const alerts = d.events.filter(e => e.type === 'left_test').length;
+  const stats = [
+    ['Students', st.length], ['Joined', count(s => s.status !== 'not joined')],
+    ['Writing now', count(s => s.status === 'in progress')], ['Online', count(s => s.online)],
+    ['Submitted', count(s => s.status === 'submitted')], ['Times someone left', alerts, alerts > 0]
+  ];
+  $('stats').innerHTML = stats.map(s => '<div class="stat' + (s[2] ? ' alert' : '') + '"><b>' + s[1] + '</b><span>' + s[0] + '</span></div>').join('');
+  const now = Date.now() + (new Date(d.serverNow).getTime() - Date.now());
+  const order = { 'in progress': 0, joined: 1, submitted: 2, 'not joined': 3 };
+  st.sort((a, b) => (order[a.status] - order[b.status]) || (b.warnings || 0) - (a.warnings || 0) || String(a.name || a.email).localeCompare(String(b.name || b.email)));
+  $('rows').innerHTML = st.map(s => {
+    let left = '';
+    if (s.status === 'in progress' && s.started) {
+      const ms = new Date(s.started).getTime() + d.durationMin * 60000 - now;
+      left = ms > 0 ? Math.floor(ms / 60000) + ' min' : 'Time up';
+    }
+    const cls = s.status.replace(' ', '-');
+    return '<tr class="' + (s.warnings ? 'warn' : '') + '">' +
+      '<td><span class="dot' + (s.online ? ' on' : '') + '" title="' + (s.online ? 'Online' : 'Not online') + '"></span><b>' + esc(s.name || '—') + '</b><div class="email">' + esc(s.email) + '</div></td>' +
+      '<td><span class="pill ' + cls + '">' + (STATUS[s.status] || esc(s.status)) + '</span></td>' +
+      '<td>' + (s.status === 'not joined' ? '' : s.answered + ' / ' + d.questionCount) + '</td>' +
+      '<td>' + (s.warnings ? '<span class="warnbadge">' + s.warnings + (s.warnings === 1 ? ' time' : ' times') + '</span>' : (s.status === 'not joined' ? '' : '<span class="zero">0</span>')) + '</td>' +
+      '<td>' + left + '</td>' +
+      '<td>' + (s.autoMarks == null ? '' : s.autoMarks + ' / ' + d.autoMax) + '</td>' +
+      '<td>' + (s.trainerMarks == null ? '' : s.trainerMarks + ' / ' + d.trainerMax) + '</td>' +
+      '<td>' + (s.total == null ? '' : '<b>' + s.total + ' / ' + (d.autoMax + d.trainerMax) + '</b>') + '</td>' +
+      '<td>' + (s.status === 'not joined' ? '' : '<button class="btn secondary" data-email="' + esc(s.email) + '">' + (s.status === 'submitted' ? 'Mark' : 'View') + '</button>') + '</td></tr>';
+  }).join('') || '<tr><td colspan="9">No students yet. Add emails to the Students tab of the Sheet, or wait for students to join.</td></tr>';
+  renderFeed();
+}
+
+const EVENT_TEXT = {
+  left_test: 'LEFT THE TEST', returned: 'Came back', joined: 'Joined', rejoined: 'Opened the test again',
+  started: 'Started', submitted: 'Submitted', reset: 'Attempt reset', no_fullscreen: 'No full screen'
+};
+
+function renderFeed() {
+  const evs = data.events;
+  let newAlert = false;
+  $('feed').innerHTML = evs.length ? evs.map(e => {
+    const isNew = !seen.has(e.id);
+    if (isNew) { seen.add(e.id); if (!firstLoad && e.type === 'left_test') newAlert = true; }
+    const cls = e.type === 'left_test' ? 'left' : (e.type === 'submitted' ? 'done' : '');
+    return '<div class="ev ' + cls + (isNew && !firstLoad ? ' fresh' : '') + '"><div class="t">' + time(e.time) + '</div>' +
+      '<b class="type">' + esc(EVENT_TEXT[e.type] || e.type) + '</b> · ' + esc(e.name || e.email) +
+      (e.detail ? '<div class="t">' + esc(e.detail) + '</div>' : '') + '</div>';
+  }).join('') : '<div class="ev t">No activity yet.</div>';
+  if (newAlert && $('sound').checked) beep();
+  firstLoad = false;
+}
+
+function beep() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [0, 0.25].forEach(t => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
+      g.gain.setValueAtTime(0.2, ctx.currentTime + t); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.2);
+      o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.2);
+    });
+  } catch (e) {}
+}
+
+$('btn-open').addEventListener('click', async () => {
+  const opening = !data.open;
+  $('btn-open').disabled = true;
+  try { await api('adminSetOpen', { open: opening }); await load(); }
+  catch (err) { alertBox(err.message); }
+  finally { $('btn-open').disabled = false; }
+});
+
+$('rows').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-email]');
+  if (b) openDetail(b.getAttribute('data-email'));
+});
+
+// ---------- one student's answers ----------
+async function openDetail(email) {
+  $('d-error').textContent = '';
+  try {
+    current = await api('adminDetail', { email });
+  } catch (err) { alertBox(err.message); return; }
+  $('dash').classList.add('hidden'); $('detail').classList.remove('hidden');
+  $('d-title').textContent = (current.name || '') + ' · ' + current.email + ' · ' + (STATUS[current.status] || current.status);
+  const body = $('d-body');
+  let html = current.status !== 'submitted'
+    ? '<p class="error">Not submitted yet: these are the answers saved so far.</p>' : '';
+  current.parts.forEach(p => {
+    html += '<h2>' + esc(p.title) + '</h2>';
+    current.questions.filter(q => q.part === p.id).forEach(q => {
+      const a = current.answers[q.id];
+      html += '<div class="q"><div class="head"><span class="num">' + esc(q.id) + '</span><div>' +
+        (q.title ? '<b>' + esc(q.title) + '</b><br>' : '') + (q.text ? esc(q.text).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\n/g, '<br>') : '') +
+        '</div><span class="max">' + q.marks + (q.marks === 1 ? ' mark' : ' marks') + '</span></div>';
+      if (q.code) html += '<pre>' + esc(q.code) + '</pre>';
+      if (q.type === 'mcq') {
+        const has = a !== undefined && a !== '';
+        const ok = has && Number(a) === q.answer;
+        html += '<div>Answer: ' + (has ? esc(q.options[Number(a)]) : '<i>not answered</i>') + ' ' +
+          (ok ? '<span class="right">✓ correct</span>' : '<span class="wrong">✗ wrong</span> · correct: ' + esc(q.options[q.answer])) + '</div>';
+      } else {
+        html += '<div class="lbl">Student’s answer</div><pre class="student">' + (a && String(a).trim() ? esc(a) : '<i>not answered</i>') + '</pre>' +
+          '<div class="lbl">Answer key</div><pre class="key">' + esc(q.answer) + '</pre>' +
+          (q.guide ? '<div class="email">' + esc(q.guide) + '</div>' : '') +
+          '<div class="markin"><label for="m-' + q.id + '">Marks</label><input id="m-' + q.id + '" type="number" min="0" max="' + q.marks + '" step="0.5" value="' +
+          (current.marks[q.id] != null ? current.marks[q.id] : '') + '"> / ' + q.marks + '</div>';
+      }
+      html += '</div>';
+    });
+  });
+  body.innerHTML = html;
+  body.querySelectorAll('input[type=number]').forEach(i => i.addEventListener('input', updateTotals));
+  updateTotals();
+  window.scrollTo(0, 0);
+}
+
+function readMarks() {
+  const marks = {};
+  current.questions.forEach(q => {
+    if (q.type === 'mcq') return;
+    const v = $('m-' + q.id).value;
+    if (v !== '') marks[q.id] = Number(v);
+  });
+  return marks;
+}
+
+function updateTotals() {
+  const marks = readMarks();
+  const trainer = Object.values(marks).reduce((s, n) => s + (Number(n) || 0), 0);
+  const toMark = current.questions.filter(q => q.type !== 'mcq').length;
+  $('d-totals').innerHTML = 'Auto marks <b>' + current.autoMarks + ' / ' + data.autoMax + '</b> · Your marks <b>' + trainer + ' / ' + data.trainerMax +
+    '</b> (' + Object.keys(marks).length + ' of ' + toMark + ' marked) · Total <b>' + (current.autoMarks + trainer) + ' / ' + (data.autoMax + data.trainerMax) + '</b>';
+}
+
+$('btn-savemarks').addEventListener('click', async () => {
+  $('d-error').textContent = '';
+  $('btn-savemarks').disabled = true; $('btn-savemarks').textContent = 'Saving…';
+  try {
+    const r = await api('adminSaveMarks', { email: current.email, marks: readMarks() });
+    $('d-error').innerHTML = '<span style="color:var(--good)">Saved. Total ' + r.total + '.</span>';
+    load();
+  } catch (err) { $('d-error').textContent = err.message; }
+  finally { $('btn-savemarks').disabled = false; $('btn-savemarks').textContent = 'Save marks'; }
+});
+
+$('btn-back').addEventListener('click', () => { $('detail').classList.add('hidden'); $('dash').classList.remove('hidden'); load(); });
+
+$('btn-reset').addEventListener('click', () => {
+  confirmBox('Reset the attempt for ' + current.email + '? Their saved answers are deleted and they can start again from zero.', async () => {
+    try { await api('adminReset', { email: current.email }); $('btn-back').click(); }
+    catch (err) { alertBox(err.message); }
+  });
+});
+
+function confirmBox(msg, onYes) {
+  $('modal-msg').textContent = msg; $('modal').classList.remove('hidden');
+  $('modal-yes').classList.remove('hidden'); $('modal-no').textContent = 'Cancel';
+  $('modal-yes').onclick = () => { $('modal').classList.add('hidden'); onYes(); };
+  $('modal-no').onclick = () => $('modal').classList.add('hidden');
+}
+function alertBox(msg) {
+  $('modal-msg').textContent = msg; $('modal').classList.remove('hidden');
+  $('modal-yes').classList.add('hidden'); $('modal-no').textContent = 'OK';
+  $('modal-no').onclick = () => $('modal').classList.add('hidden');
+}
+
+if (KEY) load().then(enterDash).catch(() => {});
+</script>
+</body>
+</html>
